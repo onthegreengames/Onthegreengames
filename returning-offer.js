@@ -3,7 +3,6 @@
 
   var OFFER_CODE = 'BIRDIE30';
   var CAMPAIGN_START = Date.parse('2026-12-01T00:00:00+00:00');
-  var FIRST_VISIT_MIN_PAGE_VIEWS = 7;
   var RETURN_GAP_MS = 30 * 60 * 1000;
   var MAX_OFFER_SHOWS = 3;
   var CONSENT_STORAGE_KEY = 'otgg_cookie_consent_v1';
@@ -93,7 +92,7 @@
   }
 
   function firstVisitEligible(visit) {
-    return Boolean(visit && (!visit.isFirstVisit || (visit.pageViews >= FIRST_VISIT_MIN_PAGE_VIEWS && visit.leftBooking === true)));
+    return Boolean(visit && (!visit.isFirstVisit || visit.leftBooking === true));
   }
 
   function offerAllowedHere() {
@@ -367,7 +366,7 @@
     if (isBookingFlow(path)) return;
     if (safeGet(STORAGE.booked) === '1' || safeGet(STORAGE.usedCode) === '1') return;
     if (visit.offerShown || getOfferShowCount() >= MAX_OFFER_SHOWS) return;
-    // A first visit requires 7+ page views AND leaving booking for a normal page.
+    // A first visit qualifies after reaching booking and then leaving for a normal page.
     // Returning visits (30+ minutes since the prior visit) remain immediately eligible.
     if (!firstVisitEligible(visit)) return;
 
@@ -410,6 +409,11 @@
       return;
     }
     startForConsent();
+  });
+
+  // Recheck the journey when a visitor goes back to a cached non-booking page.
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted && initialisedForConsent && personalisationAllowed()) init();
   });
 
   if (document.readyState === 'loading') {

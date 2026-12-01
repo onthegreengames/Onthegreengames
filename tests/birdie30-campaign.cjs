@@ -15,7 +15,7 @@ assert.doesNotMatch(html, /bookingNovemberOffer/);
 assert.match(html, /TEEOFF25/);
 
 assert.match(popup, /CAMPAIGN_START = Date\.parse\('2026-12-01T00:00:00\+00:00'\)/);
-assert.match(popup, /FIRST_VISIT_MIN_PAGE_VIEWS = 7/);
+assert.doesNotMatch(popup, /FIRST_VISIT_MIN_PAGE_VIEWS/);
 assert.match(popup, /30% OFF/);
 assert.match(popup, /Minimum £300 hire before discounts, excluding travel/);
 assert.match(nav, /script\.src = '\/returning-offer\.js'/);
@@ -78,24 +78,45 @@ async function page(path, jar = {}, at = DECEMBER) {
     assert.equal((await page(path, browsing)).visible, false, 'Unexpected popup on ' + path);
   }
 
-  // Abandoned booking first-time visitors must ALSO have more than 6 page views.
+  // The first normal page after booking is enough, even with only three page views.
   const abandoned = {};
-  for (const path of ['/', '/packages', '/booking', '/mini-golf', '/giant-games', '/contact']) {
-    assert.equal((await page(path, abandoned)).visible, false, 'Too early for abandoned first visit ' + path);
-  }
-  const eligible = await page('/wedding-guides', abandoned);
-  assert.equal(eligible.visible, true, 'Expected popup on seventh page after leaving booking');
+  assert.equal((await page('/', abandoned)).visible, false);
+  assert.equal((await page('/booking', abandoned)).visible, false, 'Never interrupt the booking page');
+  const eligible = await page('/mini-golf', abandoned);
+  assert.equal(eligible.visible, true, 'Expected popup immediately after leaving booking');
   assert.match(eligible.copy, /BIRDIE30/);
   assert.match(eligible.copy, /Minimum £300/);
   assert(eligible.events.some(event => event.eventType === 'impression' && event.offerCode === 'BIRDIE30'));
   assert.equal((await page('/packages', abandoned)).visible, false, 'Only one impression per visit');
 
-  // The booking page itself is never interrupted, even at the seventh view.
-  const bookingLast = {};
-  for (const path of ['/', '/packages', '/mini-golf', '/giant-games', '/about-us', '/contact', '/booking']) {
-    assert.equal((await page(path, bookingLast)).visible, false);
-  }
-  assert.equal((await page('/packages', bookingLast)).visible, true, 'Offer should show only after leaving booking');
+  // Direct booking landing also qualifies on leaving, with only two page views.
+  const direct = {};
+  assert.equal((await page('/booking', direct)).visible, false);
+  assert.equal((await page('/packages', direct)).visible, true);
+  
+  // Other booking-flow pages remain excluded.
+  const flow = {};
+  assert.equal((await page('/booking', flow)).visible, false);
+  assert.equal((await page('/check-date', flow)).visible, false);
+  assert.equal((await page('/packages', flow)).visible, true);
+
+  // Browser Back can restore a cached page instead of reloading its script.
+  const cachedJar = {};
+  await page('/', cachedJar);
+  await page('/booking', cachedJar);
+  const cached = new JSDOM('<!doctype html><html><head></head><body></body></html>', {url:'https://onthegreengames.co.uk/', pretendToBeVisual:true, runScripts:'outside-only'});
+  const cw = cached.window;
+  cw.Date.now = () => DECEMBER;
+  cw.localStorage.setItem('otgg_cookie_consent_v1', CONSENT);
+  cw.fetch = async () => ({ok:true});
+  cw.eval(popup);
+  await new Promise(resolve => setTimeout(resolve,55));
+  assert.equal(Boolean(cw.document.querySelector('.otgg-return-offer.is-open')), false);
+  for (const [key,value] of Object.entries(cachedJar)) cw.localStorage.setItem(key,value);
+  cw.dispatchEvent(new cw.PageTransitionEvent('pageshow',{persisted:true}));
+  await new Promise(resolve => setTimeout(resolve,55));
+  assert.equal(Boolean(cw.document.querySelector('.otgg-return-offer.is-open')), true);
+  cw.close();
 
   // 30+ minute returning visits still qualify immediately.
   const returning = {
@@ -117,5 +138,5 @@ async function page(path, jar = {}, at = DECEMBER) {
     otgg_birdie40_show_count_v1: '3'
   };
   assert.equal((await page('/packages', capped)).visible, false);
-  console.log('PASS: December schedule, first-visit abandonment after 7 pages, returning-visit rules, retired November banner and caps');
+  console.log('PASS: December schedule, first-visit booking abandonment without page minimum, browser Back, returning-visit rules, retired November banner and caps');
 })().catch(error => { console.error(error); process.exitCode = 1; });
