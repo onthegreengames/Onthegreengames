@@ -1,4 +1,4 @@
-// Safe campaign regression coverage: test November messaging and December popup eligibility.
+// Safe campaign regression coverage: test retired November messaging and December popup eligibility.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
@@ -9,11 +9,10 @@ const animations = fs.readFileSync('animations.js', 'utf8');
 const booking = fs.readFileSync('booking.js', 'utf8');
 const html = fs.readFileSync('booking.html', 'utf8');
 
-assert.match(nav, /FREE mini golf with games bookings this November/);
-assert(!nav.includes('Free hole ends 30 November.'));
-assert.match(booking, /FREE mini golf<\/strong> with games bookings this November/);
-assert(!booking.includes('Free hole ends 30 November.'));
-assert.match(html, /Mini Golf Hire and Build Your Own require a £300 minimum after the free-hole saving/);
+assert.doesNotMatch(nav, /automatic-offer-status|OCT50|FREEHOLE_NOV26/);
+assert.doesNotMatch(booking, /automatic-offer-status|FREEHOLE_NOV26/);
+assert.doesNotMatch(html, /bookingNovemberOffer/);
+assert.match(html, /TEEOFF25/);
 
 assert.match(popup, /CAMPAIGN_START = Date\.parse\('2026-12-01T00:00:00\+00:00'\)/);
 assert.match(popup, /FIRST_VISIT_MIN_PAGE_VIEWS = 7/);
@@ -118,5 +117,5 @@ async function page(path, jar = {}, at = DECEMBER) {
     otgg_birdie40_show_count_v1: '3'
   };
   assert.equal((await page('/packages', capped)).visible, false);
-  console.log('PASS: December schedule, first-visit abandonment after 7 pages, returning-visit rules, November banner and caps');
+  console.log('PASS: December schedule, first-visit abandonment after 7 pages, returning-visit rules, retired November banner and caps');
 })().catch(error => { console.error(error); process.exitCode = 1; });

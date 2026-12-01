@@ -53,35 +53,8 @@ const state = {
 };
 const memories = {};
 let latestQuote = null;
-let automaticOffer = {active:false,discountAmount:0};
-function offerAvailableForGames(){
-  if(!automaticOffer.active || Date.now() >= Date.parse("2026-12-01T00:00:00Z")) return false;
-  return customRoute() ? state.custom.length > 0 : !!state.choice;
-}
-function automaticOfferSaving(){
-  return offerAvailableForGames() && (state.golf || 0) > 0
-    ? Math.min(golfPrices[state.golf], automaticOffer.discountAmount) : 0;
-}
-async function loadAutomaticOffer(){
-  try{
-    const response = await fetch("/.netlify/functions/automatic-offer-status",{cache:"no-store"});
-    if(!response.ok) return;
-    const data=await response.json(),prev=JSON.stringify(automaticOffer);
-    automaticOffer={active:data.active===true&&data.code==="FREEHOLE_NOV26",discountAmount:Number(data.discountAmount)||0};
-    $("bookingNovemberOffer").hidden = !automaticOffer.active;
-    if(prev!==JSON.stringify(automaticOffer)){
-      if(state.promo){
-        state.promo=false;
-        $("promoFeedback").textContent="Your offer changed. Please apply your promo code again.";
-      }
-      const banner=document.querySelector(".offer .promo-bar-text");
-      if(banner)banner.innerHTML=automaticOffer.active
-        ? "<strong>FREE mini golf</strong> with games bookings this November. Plus 25% off qualifying hire over £400 with <b>TEEOFF25</b>."
-        : "25% off hire over £400. Use code <b>TEEOFF25</b>. Ends 31 December 2026.";
-      renderCustom();render();
-    }
-  }catch{}
-}
+
+
 
 function pkg() {
   return P.find((p) => p.id === state.choice);
@@ -106,7 +79,7 @@ function quote() {
       ? golfPrices[state.golf || 0]
       : golfPrices[state.golf || 0];
   const grossSub = base + extras + golf,
-    automaticDiscount = automaticOfferSaving(),
+    automaticDiscount = 0,
     sub = grossSub - automaticDiscount,
     discount = state.promo ? state.promo.discountAmount : 0,
     total = round(sub - discount + state.travel),
@@ -204,17 +177,17 @@ function gamesMarkup(games, mode) {
     .join("");
 }
 function golfMarkup(custom=false) {
-  const min=state.choice==="mini_golf_hire"?1:0,offer=offerAvailableForGames(),n=state.golf??min;
-  return `<div class="block"><div class="block-top"><h3>${custom?"Choose your mini golf":"Add mini golf"}</h3><span class="tag gold">${offer?"NOVEMBER OFFER":min?"ALL-DAY HIRE":"OPTIONAL"}</span></div><p class="section-lead">${offer?"Your first mini golf hole is free with qualifying games bookings this November.":"Choose the amount of mini golf you would like for your day."}</p><div class="otgg-golf-slider"><div class="otgg-golf-current" aria-live="polite"><strong id="golfCount"></strong><strong id="golfPrice"></strong></div><label class="sr-only" for="golfRange">Number of mini golf holes</label><input type="range" id="golfRange" name="golf" min="${min}" max="5" step="1" value="${n}"><div class="otgg-golf-ticks" style="--tick-count:${6-min}">${Array.from({length:6-min},(_,i)=>i+min).map(i=>`<button type="button" data-hole="${i}" aria-label="${i?i+" mini golf "+(i===1?"hole":"holes"):"No mini golf"}">${i||"None"}</button>`).join("")}</div></div></div>`;
+  const min=state.choice==="mini_golf_hire"?1:0,n=state.golf??min;
+  return `<div class="block"><div class="block-top"><h3>${custom?"Choose your mini golf":"Add mini golf"}</h3><span class="tag gold">${min?"ALL-DAY HIRE":"OPTIONAL"}</span></div><p class="section-lead">Choose the amount of mini golf you would like for your day.</p><div class="otgg-golf-slider"><div class="otgg-golf-current" aria-live="polite"><strong id="golfCount"></strong><strong id="golfPrice"></strong></div><label class="sr-only" for="golfRange">Number of mini golf holes</label><input type="range" id="golfRange" name="golf" min="${min}" max="5" step="1" value="${n}"><div class="otgg-golf-ticks" style="--tick-count:${6-min}">${Array.from({length:6-min},(_,i)=>i+min).map(i=>`<button type="button" data-hole="${i}" aria-label="${i?i+" mini golf "+(i===1?"hole":"holes"):"No mini golf"}">${i||"None"}</button>`).join("")}</div></div></div>`;
 }
 function updateGolfDisplay(){
   const input=$("golfRange");
   if(!input)return;
-  const n=state.golf??Number(input.min),usual=golfPrices[n],discount=offerAvailableForGames()&&n?Math.min(usual,automaticOffer.discountAmount):0;
+  const n=state.golf??Number(input.min),usual=golfPrices[n];
   input.value=n;
   input.setAttribute("aria-valuetext",n?n+" "+(n===1?"hole":"holes"):"No mini golf");
   $("golfCount").textContent=n?n+" "+(n===1?"hole":"holes"):"No mini golf";
-  $("golfPrice").innerHTML=discount?`<s>${money(usual)}</s> ${usual===discount?"FREE":money(usual-discount)}`:money(usual);
+  $("golfPrice").innerHTML=money(usual);
   document.querySelectorAll("[data-hole]").forEach(b=>{b.classList.toggle("active",+b.dataset.hole===n);b.setAttribute("aria-pressed",String(+b.dataset.hole===n));});
 }
 function renderCustom() {
@@ -390,7 +363,7 @@ function go(step, shouldScroll = true) {
 }
 
 let shownDeal=null,dealKey=null;
-function recommendationSignature(){return JSON.stringify([selection(),state.promo?.code||null,state.promo?.discountAmount||0,automaticOffer.active,automaticOffer.discountAmount]);}
+function recommendationSignature(){return JSON.stringify([selection(),state.promo?.code||null,state.promo?.discountAmount||0]);}
 function paintDeal(deal){
   shownDeal=deal;
   $("recommendation").hidden=!deal;
@@ -404,7 +377,7 @@ function renderRecommendation(){
   if(key===dealKey)return;
   dealKey=key;paintDeal(null);
   if(!state.choice||state.golf===null||(state.choice==="the_mix"&&state.included.length!==4))return;
-  const automaticDiscount=automaticOffer.active&&Date.now()<Date.parse("2026-12-01T00:00:00Z")?automaticOffer.discountAmount:0;
+  const automaticDiscount=0;
   const options=candidates({ids:selectedIds(),choice:state.choice,holes:state.golf,automaticDiscount});
   if(!state.promo){paintDeal(best(options,quote().sub));return;}
   const code=state.promo.code,current=quote().sub-quote().discount;
@@ -484,7 +457,6 @@ function render() {
     ? money(state.travel)
     : "Included";
   $("automaticDiscountLine").hidden = !q.automaticDiscount;
-  $("automaticDiscountLine").innerHTML="<span>November free mini golf hole</span><span>−"+money(q.automaticDiscount)+"</span>";
   $("discountLine").hidden = !state.promo;
   $("discountLine").innerHTML =
     "<span>" +
@@ -1106,9 +1078,6 @@ if(requestedPackage||requestedSelection){saveSelection();try{const url=new URL(l
 
 render();
 go(-1, false);
-loadAutomaticOffer();
-window.addEventListener("focus",loadAutomaticOffer);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAutomaticOffer(); });
 try {
   const id = sessionStorage.getItem("oggPendingBookingId");
   if (id) {

@@ -1,66 +1,32 @@
-// November promotion frontend regression test. Supabase and Netlify HTTP mocked.
+// Regression: expired November offer cannot affect December bookings or delay the banner.
 const assert=require("node:assert/strict"),fs=require("node:fs"),{JSDOM}=require("jsdom");
 const html=fs.readFileSync("booking.html","utf8"),script=fs.readFileSync("booking.js","utf8");
 const dom=new JSDOM(html,{url:"https://example.test/booking",runScripts:"outside-only",pretendToBeVisual:true});
 const w=dom.window;
 w.HTMLElement.prototype.scrollIntoView=function(){};
 w.matchMedia=q=>({matches:q.includes("740"),addEventListener(){}});
-let offerActive=true;
-w.Date.now=()=>Date.parse("2026-11-24T12:00:00Z");
-const setGolf=n=>{const e=w.document.getElementById("golfRange");e.value=String(n);e.dispatchEvent(new w.Event("input",{bubbles:true}));};
-w.fetch=async(url,options)=>{
-  if(String(url).includes("automatic-offer-status"))
-    return {ok:true,json:async()=>offerActive?{active:true,code:"FREEHOLE_NOV26",discountAmount:100,expiresOn:"2026-11-30"}:{active:false}};
-  if(String(url).includes("validate-promo-code"))return {ok:true,json:async()=>({valid:true,code:"TEEOFF25",discountAmount:162.5})};
-  throw new Error("Unexpected test request: "+url);
-};
+w.Date.now=()=>Date.parse("2026-12-01T12:00:00Z");
+let offerRequests=0;
+w.fetch=async(url)=>{if(String(url).includes("automatic-offer-status")){offerRequests++;return {ok:true,json:async()=>({active:true,code:"FREEHOLE_NOV26",discountAmount:100})};}throw new Error("Unexpected test request: "+url);};
 const $=id=>w.document.getElementById(id);
 const click=s=>w.document.querySelector(s).click();
-const check=s=>{const e=w.document.querySelector(s);assert(e,s);e.checked=true;e.dispatchEvent(new w.Event("change",{bubbles:true}));};
+const setGolf=n=>{const e=$("golfRange");e.value=String(n);e.dispatchEvent(new w.Event("input",{bubbles:true}));};
 (async()=>{
   w.eval(fs.readFileSync("selection-pricing.js","utf8"));
-  w.eval(script+"\nwindow.offerTest={loadAutomaticOffer};");
-  await w.offerTest.loadAutomaticOffer();
-  assert.equal($("bookingNovemberOffer").hidden,false);
+  w.eval(script);
+  assert.equal($("bookingNovemberOffer"),null);
+  assert.match(w.document.querySelector(".promo-bar-text").textContent,/TEEOFF25/);
   w.OTGGDateVerified({weddingDate:"2027-08-14",venueName:"Test venue",venuePostcode:"CH1 1AA",travelFee:40},true);
   click('[data-package="classic_collection"]');
   click("#next0");
-  setGolf(1);
-  assert.equal($("totalPrice").textContent,"£240");
-  assert.match($("automaticDiscountLine").textContent,/£100/);
-  assert.match($("customControls").textContent,/FREE/);
-  setGolf(2);
-  assert.equal($("totalPrice").textContent,"£340");
-  setGolf(3);
-  assert.equal($("totalPrice").textContent,"£415");
-  click('[data-go="0"]');
-  click('[data-package="mini_golf_hire"]');
-  click("#next0");
-  setGolf(3);
-  assert.equal($("totalPrice").textContent,"£315");
-  assert.equal($("automaticDiscountLine").hidden,true);
-  check('[data-mode=custom][data-game=cornhole]');
-  assert.equal($("totalPrice").textContent,"£340");
-  assert.equal($("automaticDiscountLine").hidden,false);
-  assert.equal($("bookingNovemberOffer").hidden,false,"Offer message stays visible even with standalone golf selected");
-  click('[data-go="0"]');
-  click("#byoCard");
-  click("#next0");
-  check('[data-mode=custom][data-game=cornhole]');
-  check('[data-mode=custom][data-game=giant_connect_4]');
-  setGolf(1);
-  assert.equal($("totalPrice").textContent,"£290");
-  assert.match($("error1").textContent,/£300/);
-  setGolf(2);
-  assert.equal($("totalPrice").textContent,"£390");
-  assert.equal($("error1").hidden,true);
-  setGolf(3);
-  assert.equal($("totalPrice").textContent,"£465");
-  offerActive=false;
-  await w.offerTest.loadAutomaticOffer();
-  assert.equal($("bookingNovemberOffer").hidden,true);
-  assert.equal($("totalPrice").textContent,"£565");
-  assert.equal($("automaticDiscountLine").hidden,true);
-  console.log("PASS: November free hole, 1/2/3 holes, standalone exclusion, BYO minimum and offer toggle");
+  for(const [n,total] of [[1,"£340"],[2,"£440"],[3,"£515"],[4,"£590"],[5,"£640"]]){
+    setGolf(n);assert.equal($("totalPrice").textContent,total);assert.equal($("automaticDiscountLine").hidden,true);
+  }
+  assert.doesNotMatch($("customControls").textContent,/NOVEMBER OFFER|FREE/);
+  w.dispatchEvent(new w.Event("focus"));
+  await Promise.resolve();
+  assert.equal(offerRequests,0);
+  for(const path of ["styles.css","booking.css"])assert.doesNotMatch(fs.readFileSync(path,"utf8"),/\.promo-bar-text\s*\{\s*visibility\s*:\s*hidden/);
+  console.log("PASS: December full golf prices, no expired offer request, and immediate promo bar");
   dom.window.close();
 })().catch(e=>{console.error(e);process.exitCode=1;dom.window.close();});
