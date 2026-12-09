@@ -1,4 +1,4 @@
-// Safe campaign regression coverage: test retired November messaging and December popup eligibility.
+// Campaign regression coverage: retired public banners and BIRDIE30 eligibility.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
@@ -12,7 +12,11 @@ const html = fs.readFileSync('booking.html', 'utf8');
 assert.doesNotMatch(nav, /automatic-offer-status|OCT50|FREEHOLE_NOV26/);
 assert.doesNotMatch(booking, /automatic-offer-status|FREEHOLE_NOV26/);
 assert.doesNotMatch(html, /bookingNovemberOffer/);
-assert.match(html, /TEEOFF25/);
+for (const file of fs.readdirSync('.', { recursive: true })) {
+  if (!file.endsWith('.html') || file.startsWith('.git/')) continue;
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /TEEOFF25|31 December\s+2026/i, file);
+}
+assert.doesNotMatch(fs.readFileSync('index.html', 'utf8'), /promo-feature-section/);
 
 assert.match(popup, /CAMPAIGN_START = Date\.parse\('2026-12-01T00:00:00\+00:00'\)/);
 assert.doesNotMatch(popup, /FIRST_VISIT_MIN_PAGE_VIEWS/);
@@ -125,6 +129,15 @@ async function page(path, jar = {}, at = DECEMBER) {
   };
   assert.equal((await page('/packages', returning)).visible, true, 'Returning visit should see popup');
 
+  const january = Date.parse('2027-01-01T12:00:00Z');
+  const januaryReturning = {
+    otgg_first_seen_v1: String(january - 86400000),
+    otgg_last_seen_v1: String(january - 3600000)
+  };
+  const januaryOffer = await page('/packages', januaryReturning, january);
+  assert.equal(januaryOffer.visible, true, 'BIRDIE30 still appears for eligible visitors in January');
+  assert.match(januaryOffer.copy, /BIRDIE30/);
+
   // Do not show after a confirmed booking or if all permitted impressions were used.
   const booked = {
     otgg_first_seen_v1: String(DECEMBER - 86400000),
@@ -138,5 +151,5 @@ async function page(path, jar = {}, at = DECEMBER) {
     otgg_birdie40_show_count_v1: '3'
   };
   assert.equal((await page('/packages', capped)).visible, false);
-  console.log('PASS: December schedule, first-visit booking abandonment without page minimum, browser Back, returning-visit rules, retired November banner and caps');
+  console.log('PASS: December and January eligibility, first-visit booking abandonment without page minimum, browser Back, returning-visit rules, retired November banner and caps');
 })().catch(error => { console.error(error); process.exitCode = 1; });
