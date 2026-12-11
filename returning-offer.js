@@ -1,7 +1,8 @@
 (function () {
   'use strict';
 
-  var OFFER_CODE = 'BIRDIE30';
+  var OFFER_CODE = 'BIRDIE20';
+  var OFFER_PERCENT = 20;
   var CAMPAIGN_START = Date.parse('2026-12-01T00:00:00+00:00');
   var RETURN_GAP_MS = 30 * 60 * 1000;
   var MAX_OFFER_SHOWS = 3;
@@ -233,10 +234,10 @@
       '<h2 class="otgg-return-offer__title" id="otggReturnOfferTitle">Still thinking it over?</h2>',
       '<p class="otgg-return-offer__intro" id="otggReturnOfferIntro">We’d love to have you with us.</p>',
       '<div class="otgg-return-offer__deal">',
-      '<div class="otgg-return-offer__amount">30% OFF</div>',
+      '<div class="otgg-return-offer__amount">' + OFFER_PERCENT + '% OFF</div>',
       '<div class="otgg-return-offer__label">Use code</div>',
       '<div class="otgg-return-offer__code-row">',
-      '<div class="otgg-return-offer__code" aria-label="Promo code BIRDIE30">BIRDIE30</div>',
+      '<div class="otgg-return-offer__code" aria-label="Promo code ' + OFFER_CODE + '">' + OFFER_CODE + '</div>',
       '<button class="otgg-return-offer__copy" type="button">Copy code</button>',
       '</div>',
       '</div>',
@@ -274,7 +275,7 @@
 
       function copied() {
         copyButton.textContent = 'Copied';
-        live.textContent = 'Promo code BIRDIE30 copied.';
+        live.textContent = 'Promo code ' + OFFER_CODE + ' copied.';
         window.setTimeout(function () { copyButton.textContent = 'Copy code'; }, 1800);
       }
 

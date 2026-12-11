@@ -307,7 +307,7 @@ document.querySelectorAll('a[href^="/booking"]').forEach(link => {
  link.setAttribute("href", "/booking" + href.substring("/booking".length));
 });
 
-// Load the BIRDIE30 visitor tracker across the whole site, including booking.html.
+// Load the BIRDIE20 visitor tracker across the whole site, including booking.html.
 // Its own campaign start guard prevents November popup impressions.
 (function () {
   // Wedding discount popups do not apply to corporate/event enquiries.

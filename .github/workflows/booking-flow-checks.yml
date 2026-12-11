@@ -30,8 +30,8 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/otgg-test-deps/node_modules" node tests/automatic-offer.cjs
       - name: Check automatic-offer endpoint syntax
         run: node --check netlify/functions/automatic-offer-status.js
-      - name: Test BIRDIE30 and retired public banners
-        run: NODE_PATH="$RUNNER_TEMP/otgg-test-deps/node_modules" node tests/birdie30-campaign.cjs
+      - name: Test Birdie returning popup and retired public banners
+        run: NODE_PATH="$RUNNER_TEMP/otgg-test-deps/node_modules" node tests/birdie-campaign.cjs
       - name: Validate returning-offer API syntax
         run: node --check netlify/functions/track-returning-offer.js
       - name: Test returning-offer tracking endpoint
