@@ -16,7 +16,7 @@ assert.match(html, /TEEOFF25/);
 
 assert.match(popup, /CAMPAIGN_START = Date\.parse\('2026-12-01T00:00:00\+00:00'\)/);
 assert.doesNotMatch(popup, /FIRST_VISIT_MIN_PAGE_VIEWS/);
-assert.match(popup, /30% OFF/);
+
 assert.match(popup, /Minimum £300 hire before discounts, excluding travel/);
 assert.match(nav, /script\.src = '\/returning-offer\.js'/);
 assert.doesNotMatch(animations, /script\.src = '\/returning-offer\.js'/);
@@ -40,6 +40,8 @@ async function page(path, jar = {}, at = DECEMBER) {
     static now() { return at; }
   };
   const events = [];
+  let clipboard;
+  Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async value => { clipboard = value; } } });
   w.fetch = async (_url, opts) => {
     events.push(JSON.parse(opts.body));
     return { ok: true, json: async () => ({ ok: true }) };
@@ -49,6 +51,13 @@ async function page(path, jar = {}, at = DECEMBER) {
   const card = w.document.querySelector('.otgg-return-offer.is-open .otgg-return-offer__card');
   const visible = Boolean(card);
   const copy = card ? card.textContent : '';
+  if (card) {
+    assert.equal(card.querySelector('.otgg-return-offer__code').getAttribute('aria-label'), 'Promo code BIRDIE20');
+    card.querySelector('.otgg-return-offer__copy').click();
+    await Promise.resolve();
+    assert.equal(clipboard, 'BIRDIE20');
+    assert.equal(card.querySelector('[aria-live]').textContent, 'Promo code BIRDIE20 copied.');
+  }
   for (let i = 0; i < w.localStorage.length; i++) {
     const key = w.localStorage.key(i);
     jar[key] = w.localStorage.getItem(key);
@@ -84,9 +93,11 @@ async function page(path, jar = {}, at = DECEMBER) {
   assert.equal((await page('/booking', abandoned)).visible, false, 'Never interrupt the booking page');
   const eligible = await page('/mini-golf', abandoned);
   assert.equal(eligible.visible, true, 'Expected popup immediately after leaving booking');
-  assert.match(eligible.copy, /BIRDIE30/);
+  assert.match(eligible.copy, /BIRDIE20/);
+  assert.match(eligible.copy, /20% OFF/);
+  assert.doesNotMatch(eligible.copy, /BIRDIE30|30% OFF/);
   assert.match(eligible.copy, /Minimum £300/);
-  assert(eligible.events.some(event => event.eventType === 'impression' && event.offerCode === 'BIRDIE30'));
+  assert(eligible.events.some(event => event.eventType === 'impression' && event.offerCode === 'BIRDIE20'));
   assert.equal((await page('/packages', abandoned)).visible, false, 'Only one impression per visit');
 
   // Direct booking landing also qualifies on leaving, with only two page views.

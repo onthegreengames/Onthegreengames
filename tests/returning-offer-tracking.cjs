@@ -19,7 +19,7 @@ global.fetch = async (url, options) => {
 async function test() {
   const impressionId = randomUUID();
   const event = {
-    impressionId, offerCode: 'BIRDIE30',
+    impressionId, offerCode: 'BIRDIE20',
     eventType: 'impression', eventDetail: 'shown', pagePath: '/packages'
   };
   const response = await handler({
@@ -28,7 +28,7 @@ async function test() {
   assert.equal(response.statusCode, 202, 'Real browser UUID must be accepted');
   assert.equal(posts.length, 1, 'Tracking request must reach the database transport');
   assert.equal(posts[0].body.impression_id, impressionId);
-  assert.equal(posts[0].body.offer_code, 'BIRDIE30');
+  assert.equal(posts[0].body.offer_code, 'BIRDIE20');
   assert.equal(posts[0].body.event_type, 'impression');
   assert.equal(posts[0].body.page_path, '/packages');
 
@@ -46,7 +46,11 @@ async function test() {
   assert.equal(invalid.statusCode, 400, 'Malformed ID must be rejected');
   assert.equal(posts.length, 2, 'Malformed event must not be stored');
 
-  console.log('PASS: BIRDIE30 impression, click and UUID validation');
+  const cached = await handler({httpMethod: 'POST', body: JSON.stringify({ ...event, offerCode: 'BIRDIE30' })});
+  assert.equal(cached.statusCode, 202, 'Cached BIRDIE30 events remain accepted');
+  assert.equal(posts[2].body.offer_code, 'BIRDIE30');
+
+  console.log('PASS: BIRDIE20 impression, click, UUID validation and backwards compatibility');
 }
 
 test()
